@@ -31,6 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           TAG='${{ steps.run.outputs.docker_tag }}'
+          REGISTRY='${{ steps.run.outputs.registry }}'
           VER='${{ steps.run.outputs.version }}'
           SHA='${{ steps.run.outputs.sha }}'
           COMMIT='${{ steps.run.outputs.commit }}'
@@ -66,7 +67,7 @@ jobs:
           fi
           # CORE GUARANTEE: the resolved tag is actually pullable from the registry.
           CODE=$(curl -s --retry 3 --retry-delay 2 --retry-all-errors --max-time 30 -o /dev/null -w "%{http_code}" \
-            "https://hub.docker.com/v2/repositories/semitechnologies/weaviate/tags/${TAG}" || true)
+            "https://hub.docker.com/v2/repositories/${REGISTRY}/tags/${TAG}" || true)
           if [ "${CODE}" != "200" ]; then
             echo "docker_tag '${TAG}' is not available in the registry (HTTP ${CODE})"; exit 1
           fi
@@ -90,6 +91,7 @@ jobs:
         run: |
           set -euo pipefail
           TAG='${{ steps.run.outputs.docker_tag }}'
+          REGISTRY='${{ steps.run.outputs.registry }}'
           VER='${{ steps.run.outputs.version }}'
           SHA='${{ steps.run.outputs.sha }}'
           echo "tag=${TAG} ver=${VER} sha=${SHA}"
@@ -102,7 +104,7 @@ jobs:
             echo "version '${VER}' is not 1.36.x"; exit 1
           fi
           CODE=$(curl -s --retry 3 --retry-delay 2 --retry-all-errors --max-time 30 -o /dev/null -w "%{http_code}" \
-            "https://hub.docker.com/v2/repositories/semitechnologies/weaviate/tags/${TAG}" || true)
+            "https://hub.docker.com/v2/repositories/${REGISTRY}/tags/${TAG}" || true)
           if [ "${CODE}" != "200" ]; then
             echo "docker_tag '${TAG}' is not available in the registry (HTTP ${CODE})"; exit 1
           fi
