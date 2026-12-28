@@ -12,6 +12,7 @@ Retrieves the Weaviate version from a given Weaviate Docker image.
 
 ### Outputs
 - `weaviate_version`: The Weaviate version from the image tag.
+- `registry`: The Docker registry and repository the image was pulled from, e.g. `docker.io/semitechnologies/weaviate-dev`. The `registry` input when it is set. A workflow that deploys `image_tag` afterwards has to pull it from here.
 
 ### Usage
 ```yaml
@@ -32,7 +33,7 @@ jobs:
                 image_tag: 'latest'
 
             - name: Output Weaviate Version
-              run: echo "Weaviate Version: ${{ steps.weaviate-version.outputs.weaviate_version }}"
+              run: echo "Weaviate Version: ${{ steps.weaviate-version.outputs.weaviate_version }} (from ${{ steps.weaviate-version.outputs.registry }})"
 ```
 
 ### Runs

@@ -13,6 +13,9 @@ outputs:
   weaviate_version:
     description: 'The Weaviate version retrieved from the image.'
     value: ${{ steps.set-weaviate-version.outputs.weaviate_version }}
+  registry:
+    description: 'The Docker registry and repository the image was pulled from, e.g. docker.io/semitechnologies/weaviate-dev. The registry input when it is set.'
+    value: ${{ steps.repo.outputs.repo }}
 runs:
   using: 'composite'
   steps:

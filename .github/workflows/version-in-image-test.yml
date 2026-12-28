@@ -29,6 +29,14 @@ jobs:
                 echo "The retrieved version does not match the expected one."
                 exit 1
               fi
+          - name: Verify the registry the image was pulled from
+            run: |
+              echo "Expected: docker.io/semitechnologies/weaviate"
+              echo "Actual: ${{ steps.weaviate-version-in-image.outputs.registry }}"
+              if [ "docker.io/semitechnologies/weaviate" != "${{ steps.weaviate-version-in-image.outputs.registry }}" ]; then
+                echo "The registry does not match the expected one."
+                exit 1
+              fi
     stable-image:
       runs-on: ubuntu-latest
       env:
@@ -92,6 +100,14 @@ jobs:
             if [ "${{ env.EXPECTED }}" != "${{ steps.weaviate-version-in-image.outputs.weaviate_version }}" ]; then
             echo "The retrieved version does not match the expected one."
             exit 1
+            fi
+        - name: Verify the registry the image was pulled from
+          run: |
+            echo "Expected: docker.io/semitechnologies/weaviate-dev"
+            echo "Actual: ${{ steps.weaviate-version-in-image.outputs.registry }}"
+            if [ "docker.io/semitechnologies/weaviate-dev" != "${{ steps.weaviate-version-in-image.outputs.registry }}" ]; then
+              echo "The registry does not match the expected one."
+              exit 1
             fi
     preview-image:
         runs-on: ubuntu-latest
