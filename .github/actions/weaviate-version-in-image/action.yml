@@ -31,6 +31,9 @@ runs:
       env:
         REGISTRY: ${{ inputs.registry }}
         IMAGE_TAG: ${{ inputs.image_tag }}
+        # A caller's WEAVIATE_REPO already carries the registry host, which
+        # would give docker.io/docker.io/...; clear it so the tag is looked up.
+        WEAVIATE_REPO: ""
       run: |
         if [ -z "$REGISTRY" ]; then
           REGISTRY="docker.io/$("$GITHUB_ACTION_PATH/weaviate_repo.sh" "$IMAGE_TAG")"
