@@ -8,10 +8,11 @@ Retrieves the Weaviate version from a given Weaviate Docker image.
 
 ### Inputs
 - `image_tag` (required): The Weaviate Docker image to retrieve the version from. Default: `latest`.
-- `registry` (optional): The Docker registry and namespace to pull the image from. Default: `docker.io/semitechnologies/weaviate`.
+- `registry` (optional): The Docker registry and repository to pull the image from. Default: the Docker Hub repository that has the tag, `semitechnologies/weaviate` for releases and `semitechnologies/weaviate-dev` for branch and PR images.
 
 ### Outputs
 - `weaviate_version`: The Weaviate version from the image tag.
+- `registry`: The Docker registry and repository the image was pulled from, e.g. `docker.io/semitechnologies/weaviate-dev`. The `registry` input when it is set. A workflow that deploys `image_tag` afterwards has to pull it from here.
 
 ### Usage
 ```yaml
@@ -30,10 +31,9 @@ jobs:
               id: weaviate-version
               with:
                 image_tag: 'latest'
-                registry: 'docker.io/semitechnologies/weaviate'
 
             - name: Output Weaviate Version
-              run: echo "Weaviate Version: ${{ steps.weaviate-version.outputs.weaviate_version }}"
+              run: echo "Weaviate Version: ${{ steps.weaviate-version.outputs.weaviate_version }} (from ${{ steps.weaviate-version.outputs.registry }})"
 ```
 
 ### Runs
@@ -329,12 +329,13 @@ Pairs with [`get-latest-branches`](#get-latest-branches): use that to list the b
 ### Inputs
 - `branch` (required): Git branch to resolve, e.g. `main` or `stable/v1.38` (as emitted by `get-latest-branches`). A leading `refs/heads/` is stripped.
 - `repository` (optional): GitHub repository (`owner/name`) whose commits and `openapi-specs/schema.json` are read. Default: `weaviate/weaviate`.
-- `registry` (optional): Docker Hub repository (`namespace/name`) whose tags are checked. Default: `semitechnologies/weaviate`.
+- `registry` (optional): Docker Hub repository (`namespace/name`) whose tags are checked. Default: `semitechnologies/weaviate-dev`, then `semitechnologies/weaviate`, which has the branch images from before `weaviate-dev` existed.
 - `gh_token` (optional): GitHub token for the commits API (avoids rate limits). Recommended. Default: `''`.
 - `max_depth` (optional): How many commits back from the branch tip to search before failing. Must be `1`-`100` (the GitHub commits API caps a page at 100). Default: `30`.
 
 ### Outputs
 - `docker_tag`: Latest available multi-arch semver tag, e.g. `1.38.0-rc.1-8269596`.
+- `registry`: The Docker Hub repository that has `docker_tag`.
 - `version`: The version part of the tag, e.g. `1.38.0-rc.1`.
 - `sha`: 7-char short commit the image was built from, e.g. `8269596`.
 - `commit`: Full 40-char commit SHA the image was built from.
@@ -364,8 +365,8 @@ jobs:
 
       - name: Pull it
         run: |
-          echo "Pulling semitechnologies/weaviate:${{ steps.tag.outputs.docker_tag }}"
-          docker pull "semitechnologies/weaviate:${{ steps.tag.outputs.docker_tag }}"
+          echo "Pulling ${{ steps.tag.outputs.registry }}:${{ steps.tag.outputs.docker_tag }}"
+          docker pull "${{ steps.tag.outputs.registry }}:${{ steps.tag.outputs.docker_tag }}"
 ```
 
 #### Composed with `get-latest-branches` (matrix over the newest branches)
@@ -401,10 +402,10 @@ jobs:
 ```
 
 ### Behavior
-- Walks the branch's commit history newest-first; for each commit it reads `<version>` from `openapi-specs/schema.json` at that commit and checks whether `semitechnologies/weaviate:<version>-<short-sha>` exists in the registry, returning the first one that does.
+- Walks the branch's commit history newest-first; for each commit it reads `<version>` from `openapi-specs/schema.json` at that commit and checks whether the tag `<version>-<short-sha>` exists in `registry`, returning the first one that does.
 - Only commits on the branch's own version line are considered (for `stable/vX.Y`, the `X.Y` line; for `main`/other, the tip's major.minor); off-line ancestor commits are skipped so a fallback can't return e.g. a `1.35.x` image for `stable/v1.36`.
 - Uses the registry's **exact-tag** endpoint (reliable) rather than tag listings (which time out for common prefixes), and anchors to the branch's own commits so the result is branch-precise (the bare semver tag alone collides across branches that share a version).
-- Fails (exit 1) if `max_depth` is not an integer between 1 and 100, if `repository`/`registry` is empty, if the branch is empty or does not exist, or if no published image is found within `max_depth` commits.
+- Fails (exit 1) if `max_depth` is not an integer between 1 and 100, if `repository` is empty, if the branch is empty or does not exist, or if no published image is found within `max_depth` commits.
 - Fails closed: if Docker Hub returns an ambiguous status (e.g. 5xx/429/000) for a candidate tag after retries, the action errors rather than treating it as "missing" and silently falling back to an older image.
 - No Docker auth is required (public repo); a `gh_token` is recommended only to avoid GitHub commits-API rate limits.
 

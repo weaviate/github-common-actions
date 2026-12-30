@@ -6,13 +6,16 @@ inputs:
     required: true
     default: 'latest'
   registry:
-    description: 'The Docker registry and namespace to pull the image from.'
+    description: 'The Docker registry and repository to pull the image from. Empty: the Docker Hub repository that has the tag, semitechnologies/weaviate for releases and semitechnologies/weaviate-dev for branch and PR images.'
     required: false
-    default: 'docker.io/semitechnologies/weaviate'
+    default: ''
 outputs:
   weaviate_version:
     description: 'The Weaviate version retrieved from the image.'
     value: ${{ steps.set-weaviate-version.outputs.weaviate_version }}
+  registry:
+    description: 'The Docker registry and repository the image was pulled from, e.g. docker.io/semitechnologies/weaviate-dev. The registry input when it is set.'
+    value: ${{ steps.repo.outputs.repo }}
 runs:
   using: 'composite'
   steps:
@@ -22,6 +25,20 @@ runs:
       run: |
         echo "action_timeout=300" >> "${GITHUB_OUTPUT}"
         echo "action_port=8080" >> "${GITHUB_OUTPUT}"
+    - name: Find the image repository
+      id: repo
+      shell: bash
+      env:
+        REGISTRY: ${{ inputs.registry }}
+        IMAGE_TAG: ${{ inputs.image_tag }}
+        # A caller's WEAVIATE_REPO already carries the registry host, which
+        # would give docker.io/docker.io/...; clear it so the tag is looked up.
+        WEAVIATE_REPO: ""
+      run: |
+        if [ -z "$REGISTRY" ]; then
+          REGISTRY="docker.io/$("$GITHUB_ACTION_PATH/weaviate_repo.sh" "$IMAGE_TAG")"
+        fi
+        echo "repo=$REGISTRY" >> "${GITHUB_OUTPUT}"
     - name: Start Weaviate service
       shell: bash
       id: start-docker-container
@@ -29,7 +46,7 @@ runs:
         CONTAINER_ID=$(docker run -d --rm \
           --name weaviate_service \
           -p ${{ steps.globals.outputs.action_port}}:8080 \
-          ${{ inputs.registry }}:${{ inputs.image_tag }} \
+          ${{ steps.repo.outputs.repo }}:${{ inputs.image_tag }} \
           --host 0.0.0.0 \
           --port 8080 \
           --scheme http \
